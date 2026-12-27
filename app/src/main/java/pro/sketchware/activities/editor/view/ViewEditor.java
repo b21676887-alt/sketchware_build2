@@ -356,9 +356,11 @@ public class ViewEditor extends RelativeLayout implements View.OnTouchListener {
     }
 
     public void refreshStringTexts() {
-        if (scId == null || xmlName == null) return;
-        for (ViewBean bean : ProjectDataManager.getProjectDataManager(scId).getViews(xmlName)) {
-            if (bean.text == null) continue;
+        if (scId == null || xmlName == null || viewPane == null) return;
+        ArrayList<ViewBean> views = ProjectDataManager.getProjectDataManager(scId).getViews(xmlName);
+        if (views == null) return;
+        for (ViewBean bean : views) {
+            if (bean == null || bean.text == null) continue;
             if (ProjectStrings.isReference(bean.text.text) || ProjectStrings.isReference(bean.text.hint)) {
                 if (viewPane.findItemViewByTag(bean.id) != null) viewPane.updateView(bean);
             }

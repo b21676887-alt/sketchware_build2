@@ -40,9 +40,9 @@ import pro.sketchware.beans.ViewBean;
 import pro.sketchware.core.callback.PropertyChangedCallback;
 import pro.sketchware.core.project.ProjectDataManager;
 import pro.sketchware.core.project.SketchwarePaths;
-import pro.sketchware.core.resources.StringResourceResolver;
 import pro.sketchware.util.FileUtil;
 import pro.sketchware.util.Helper;
+import pro.sketchware.util.ProjectStrings;
 import pro.sketchware.util.UIHelper;
 import pro.sketchware.util.ViewUtil;
 import pro.sketchware.widgets.ColorPickerDialog;
@@ -128,7 +128,7 @@ public class PropertyAttributeItem extends RelativeLayout implements View.OnClic
         value = raw;
         String display = raw;
         if (spec != null && spec.kind == WidgetAttributes.Kind.STRING && raw.startsWith("@string/")) {
-            String resolved = resolveStringRef(raw.substring("@string/".length()));
+            String resolved = resolveStringRef(raw);
             if (resolved != null) display = resolved;
         }
         tvValue.setText(display.isEmpty() ? NOT_SET : display);
@@ -276,7 +276,7 @@ public class PropertyAttributeItem extends RelativeLayout implements View.OnClic
     private void showInput() {
         View root = LayoutInflater.from(getContext()).inflate(R.layout.property_popup_input_text, null, false);
         TextInputLayout layout = root.findViewById(R.id.ti_input);
-EditText input = root.findViewById(R.id.ed_input);
+        EditText input = root.findViewById(R.id.ed_input);
         View autoLayout = root.findViewById(R.id.ti_auto_complete_input);
         if (autoLayout != null) autoLayout.setVisibility(GONE);
 
@@ -410,18 +410,8 @@ EditText input = root.findViewById(R.id.ed_input);
 
     @Nullable
     private String resolveStringRef(@NonNull String key) {
-        try {
-            String path = SketchwarePaths.getProjectResourceValuesFilePath(scId, "strings.xml");
-            ArrayList<HashMap<String, Object>> list = new ArrayList<>();
-            new StringResourceResolver().convertXmlStringsToListMap(FileUtil.readFileIfExist(path), list);
-            for (HashMap<String, Object> item : list) {
-                if (key.equals(String.valueOf(item.get("key")))) {
-                    return String.valueOf(item.get("text"));
-                }
-            }
-        } catch (Exception ignored) {
-        }
-        return null;
+        if (scId == null || key.isEmpty()) return null;
+        return ProjectStrings.resolve(scId, key);
     }
 
     private static LinkedHashMap<String, String> parseInject(@Nullable String inject) {

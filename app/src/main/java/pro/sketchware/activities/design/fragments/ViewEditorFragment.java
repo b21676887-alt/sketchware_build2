@@ -37,6 +37,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 import android.widget.EditText;
@@ -79,6 +80,16 @@ public class ViewEditorFragment extends DesignProjectFragment implements MenuPro
     private boolean propertyViewsDirty = true;
 
     private WidgetsCreatorManager widgetsCreatorManager;
+
+    private final ProjectStrings.Listener stringsListener = changedScId -> {
+        if (!isAdded() || viewEditor == null || projectFileBean == null) return;
+        if (!Objects.equals(sc_id, changedScId)) return;
+        viewEditor.refreshStringTexts();
+        propertyViewsDirty = true;
+        if (viewProperty != null) {
+            viewProperty.refreshPropertyGroups();
+        }
+    };
 
     public ViewEditorFragment() {
     }
@@ -752,10 +763,4 @@ public class ViewEditorFragment extends DesignProjectFragment implements MenuPro
             viewProperty.saveProperties();
         }
     }
-
-    private final ProjectStrings.Listener stringsListener = changedScId -> {
-        if (viewEditor != null && projectFileBean != null && changedScId.equals(sc_id)) {
-            viewEditor.refreshStringTexts();
-        }
-    };
 }

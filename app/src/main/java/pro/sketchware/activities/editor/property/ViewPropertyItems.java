@@ -2,6 +2,7 @@ package pro.sketchware.activities.editor.property;
 
 
 import pro.sketchware.util.Helper;
+import pro.sketchware.util.ProjectStrings;
 import pro.sketchware.util.format.FormatUtil;
 import pro.sketchware.activities.editor.PropertyActivity;
 import android.content.Context;
@@ -793,8 +794,16 @@ public class ViewPropertyItems extends LinearLayout implements PropertyChangedCa
                     }
                     case "property_convert" -> bean.convert = inputItem.getValue();
                     case "property_inject" -> bean.inject = inputItem.getValue();
-                    case "property_text" -> bean.text.text = inputItem.getValue();
-                    case "property_hint" -> bean.text.hint = inputItem.getValue();
+                    case "property_text" -> {
+                        String ref = ProjectStrings.assign(sc_id, bean.id, ProjectStrings.FIELD_TEXT, inputItem.getValue());
+                        bean.text.text = ref;
+                        if (!ref.equals(inputItem.getValue())) inputItem.setValue(ref);
+                    }
+                    case "property_hint" -> {
+                        String ref = ProjectStrings.assign(sc_id, bean.id, ProjectStrings.FIELD_HINT, inputItem.getValue());
+                        bean.text.hint = ref;
+                        if (!ref.equals(inputItem.getValue())) inputItem.setValue(ref);
+                    }
                     case "property_text_size" -> bean.text.textSize = FormatUtil.safeParseInt(inputItem.getValue(), bean.text.textSize);
                     case "property_weight" ->
                             bean.layout.weight = FormatUtil.safeParseInt(inputItem.getValue(), bean.layout.weight);

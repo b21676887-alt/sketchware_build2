@@ -23,6 +23,7 @@ import pro.sketchware.databinding.PalletCustomviewBinding;
 import pro.sketchware.databinding.ResourcesEditorFragmentBinding;
 import pro.sketchware.databinding.ViewStringEditorAddBinding;
 import pro.sketchware.util.FileUtil;
+import pro.sketchware.util.ProjectStrings;
 import pro.sketchware.util.SketchwareUtil;
 import pro.sketchware.util.XmlUtil;
 import pro.sketchware.core.project.SketchwarePaths;
@@ -47,6 +48,14 @@ public class StringsTabFragment extends Fragment {
     public String filePath;
 
     private StringsListAdapter adapter;
+    private String scId;
+    private boolean savingStringsFile;
+
+    private final ProjectStrings.Listener stringsListener = changedScId -> {
+        if (savingStringsFile || !isAdded() || binding == null) return;
+        if (scId != null && !scId.equals(changedScId)) return;
+        refreshList();
+    };
 
     @Nullable
     @Override
@@ -55,23 +64,31 @@ public class StringsTabFragment extends Fragment {
         binding = ResourcesEditorFragmentBinding.inflate(inflater, container, false);
 
         // Make sure manager knows project id
-        stringsEditorManager.sc_id = ((DesignActivity) requireActivity()).getScId();
+        scId = ((DesignActivity) requireActivity()).getScId();
+        stringsEditorManager.sc_id = scId;
         
         // Setup adapter first so updateStringsList can just notify it
         adapter = new StringsListAdapter(stringsList);
         binding.recyclerView.setAdapter(adapter);
 
         // default path
-        String baseDir = pro.sketchware.core.project.SketchwarePaths
-        .getDataPath(((DesignActivity) requireActivity()).getScId())
-        + "/files/resource/values/";
-         filePath = baseDir + "strings.xml";
+        String baseDir = SketchwarePaths.getDataPath(scId) + "/files/resource/values/";
+        filePath = baseDir + "strings.xml";
 
         // initial load
         updateStringsList(filePath, 0, false);
 
+        ProjectStrings.addListener(stringsListener);
+
         binding.fabAddString.setOnClickListener(v -> showAddStringDialog());
         return binding.getRoot();
+    }
+
+    @Override
+    public void onDestroyView() {
+        ProjectStrings.removeListener(stringsListener);
+        super.onDestroyView();
+        binding = null;
     }
 
     /**
@@ -325,8 +342,16 @@ public class StringsTabFragment extends Fragment {
             }
         }
 
-        XmlUtil.saveXml(filePath, stringsEditorManager.convertListMapToXmlStrings(stringsList, indexNotesMap));
-        hasUnsavedChanges = false;
+        savingStringsFile = true;
+        try {
+            XmlUtil.saveXml(filePath, stringsEditorManager.convertListMapToXmlStrings(stringsList, indexNotesMap));
+            hasUnsavedChanges = false;
+            if (scId != null) {
+                ProjectStrings.notifyChanged(scId);
+            }
+        } finally {
+            savingStringsFile = false;
+        }
     }
 
     @Override
@@ -393,5 +418,3 @@ public class StringsTabFragment extends Fragment {
         }
     }
 }
-
-

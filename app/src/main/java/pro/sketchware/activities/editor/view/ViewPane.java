@@ -117,11 +117,9 @@ import pro.sketchware.beans.ViewBeans;
 import pro.sketchware.core.project.ClassInfo;
 import pro.sketchware.core.project.ProjectDataManager;
 import pro.sketchware.core.project.ProjectDataStore;
-import pro.sketchware.core.project.ProjectListManager;
 import pro.sketchware.core.project.ResourceManager;
 import pro.sketchware.core.project.SketchwarePaths;
 import pro.sketchware.core.resources.ColorResourceResolver;
-import pro.sketchware.core.resources.StringResourceResolver;
 import pro.sketchware.graphics.NinePatchDecoder;
 import pro.sketchware.graphics.VectorDrawableLoader;
 import pro.sketchware.tools.InjectRootLayoutManager;
@@ -130,8 +128,8 @@ import pro.sketchware.util.FileUtil;
 import pro.sketchware.util.IncludedViews;
 import pro.sketchware.util.InjectAttributeHandler;
 import pro.sketchware.util.LogUtil;
-import pro.sketchware.util.MapValueHelper;
 import pro.sketchware.util.ProjectFile;
+import pro.sketchware.util.ProjectStrings;
 import pro.sketchware.util.PropertiesUtil;
 import pro.sketchware.util.SvgUtils;
 import pro.sketchware.util.ThemeUtils;
@@ -156,8 +154,6 @@ public class ViewPane extends RelativeLayout {
     private int defaultTextColor = 0;
     private int defaultHintColor = 0;
     private Material3LibraryManager material3LibraryManager;
-    private HashMap<String, String> xmlStringCache = null;
-    private String xmlStringCacheScId = null;
     private HashMap<String, String> importedFontPathCache = null;
     private String importedFontPathCacheScId = null;
     private String screenXml;
@@ -416,7 +412,7 @@ public class ViewPane extends RelativeLayout {
                  ViewBeans.VIEW_TYPE_LAYOUT_SWIPEREFRESHLAYOUT,
                  ViewBeans.VIEW_TYPE_LAYOUT_RADIOGROUP -> new ItemLinearLayout(context);
             case ViewBean.VIEW_TYPE_LAYOUT_RELATIVE -> new ItemRelativeLayout(context);
-            case ViewBeans.VIEW_TYPE_LAYOUT_CARDVIEW -> new ItemCardView(context);
+            case ViewBean.VIEW_TYPE_LAYOUT_CARDVIEW -> new ItemCardView(context);
             case ViewBean.VIEW_TYPE_LAYOUT_HSCROLLVIEW -> new ItemHorizontalScrollView(context);
             case ViewBean.VIEW_TYPE_WIDGET_BUTTON -> new ItemButton(context);
             case ViewBean.VIEW_TYPE_WIDGET_TEXTVIEW -> new ItemTextView(context);
@@ -433,35 +429,35 @@ public class ViewPane extends RelativeLayout {
             case ViewBean.VIEW_TYPE_WIDGET_CALENDARVIEW -> new ItemCalendarView(context);
             case ViewBean.VIEW_TYPE_WIDGET_ADVIEW -> new ItemAdView(context);
             case ViewBean.VIEW_TYPE_WIDGET_MAPVIEW -> new ItemMapView(context);
-            case ViewBeans.VIEW_TYPE_WIDGET_RADIOBUTTON -> new ItemRadioButton(context);
-            case ViewBeans.VIEW_TYPE_WIDGET_RATINGBAR -> new ItemRatingBar(context);
-            case ViewBeans.VIEW_TYPE_WIDGET_VIDEOVIEW -> new ItemVideoView(context);
-            case ViewBeans.VIEW_TYPE_WIDGET_SEARCHVIEW -> new ItemSearchView(context);
-            case ViewBeans.VIEW_TYPE_WIDGET_AUTOCOMPLETETEXTVIEW -> new ItemAutoCompleteTextView(context);
-            case ViewBeans.VIEW_TYPE_WIDGET_MULTIAUTOCOMPLETETEXTVIEW -> new ItemMultiAutoCompleteTextView(context);
-            case ViewBeans.VIEW_TYPE_WIDGET_GRIDVIEW -> new ItemGridView(context);
-            case ViewBeans.VIEW_TYPE_WIDGET_ANALOGCLOCK -> new ItemAnalogClock(context);
-            case ViewBeans.VIEW_TYPE_WIDGET_DATEPICKER -> new ItemDatePicker(context);
-            case ViewBeans.VIEW_TYPE_WIDGET_TIMEPICKER -> new ItemTimePicker(context);
-            case ViewBeans.VIEW_TYPE_WIDGET_DIGITALCLOCK -> new ItemDigitalClock(context);
-            case ViewBeans.VIEW_TYPE_LAYOUT_TABLAYOUT -> new ItemTabLayout(context);
-            case ViewBeans.VIEW_TYPE_LAYOUT_VIEWPAGER -> new ItemViewPager(context);
-            case ViewBeans.VIEW_TYPE_LAYOUT_BOTTOMNAVIGATIONVIEW -> new ItemBottomNavigationView(context);
-            case ViewBeans.VIEW_TYPE_WIDGET_BADGEVIEW -> new ItemBadgeView(context);
-            case ViewBeans.VIEW_TYPE_WIDGET_PATTERNLOCKVIEW -> new ItemPatternLockView(context);
-            case ViewBeans.VIEW_TYPE_WIDGET_WAVESIDEBAR -> new ItemWaveSideBar(context);
-            case ViewBeans.VIEW_TYPE_WIDGET_MATERIALBUTTON -> new ItemMaterialButton(context);
-            case ViewBeans.VIEW_TYPE_WIDGET_SIGNINBUTTON -> new ItemSignInButton(context);
-            case ViewBeans.VIEW_TYPE_WIDGET_CIRCLEIMAGEVIEW -> new ItemCircleImageView(context);
-            case ViewBeans.VIEW_TYPE_WIDGET_LOTTIEANIMATIONVIEW -> new ItemLottieAnimation(context);
-            case ViewBeans.VIEW_TYPE_WIDGET_YOUTUBEPLAYERVIEW -> new ItemYoutubePlayer(context);
-            case ViewBeans.VIEW_TYPE_WIDGET_OTPVIEW -> new ItemOTPView(context);
-            case ViewBeans.VIEW_TYPE_WIDGET_CODEVIEW -> new ItemCodeView(context);
-            case ViewBeans.VIEW_TYPE_WIDGET_RECYCLERVIEW -> new ItemRecyclerView(context);
-            case ViewBeans.VIEW_TYPE_LAYOUT_CONSTRAINTLAYOUT -> new ItemConstraintLayout(context);
-            case ViewBeans.VIEW_TYPE_LAYOUT_FRAMELAYOUT -> new ItemFrameLayout(context);
-            case ViewBeans.VIEW_TYPE_LAYOUT_INCLUDE -> new ItemInclude(context);
-            case ViewBeans.VIEW_TYPE_WIDGET_VIEW -> new ItemPlainView(context);
+            case ViewBean.VIEW_TYPE_WIDGET_RADIOBUTTON -> new ItemRadioButton(context);
+            case ViewBean.VIEW_TYPE_WIDGET_RATINGBAR -> new ItemRatingBar(context);
+            case ViewBean.VIEW_TYPE_WIDGET_VIDEOVIEW -> new ItemVideoView(context);
+            case ViewBean.VIEW_TYPE_WIDGET_SEARCHVIEW -> new ItemSearchView(context);
+            case ViewBean.VIEW_TYPE_WIDGET_AUTOCOMPLETETEXTVIEW -> new ItemAutoCompleteTextView(context);
+            case ViewBean.VIEW_TYPE_WIDGET_MULTIAUTOCOMPLETETEXTVIEW -> new ItemMultiAutoCompleteTextView(context);
+            case ViewBean.VIEW_TYPE_WIDGET_GRIDVIEW -> new ItemGridView(context);
+            case ViewBean.VIEW_TYPE_WIDGET_ANALOGCLOCK -> new ItemAnalogClock(context);
+            case ViewBean.VIEW_TYPE_WIDGET_DATEPICKER -> new ItemDatePicker(context);
+            case ViewBean.VIEW_TYPE_WIDGET_TIMEPICKER -> new ItemTimePicker(context);
+            case ViewBean.VIEW_TYPE_WIDGET_DIGITALCLOCK -> new ItemDigitalClock(context);
+            case ViewBean.VIEW_TYPE_LAYOUT_TABLAYOUT -> new ItemTabLayout(context);
+            case ViewBean.VIEW_TYPE_LAYOUT_VIEWPAGER -> new ItemViewPager(context);
+            case ViewBean.VIEW_TYPE_LAYOUT_BOTTOMNAVIGATIONVIEW -> new ItemBottomNavigationView(context);
+            case ViewBean.VIEW_TYPE_WIDGET_BADGEVIEW -> new ItemBadgeView(context);
+            case ViewBean.VIEW_TYPE_WIDGET_PATTERNLOCKVIEW -> new ItemPatternLockView(context);
+            case ViewBean.VIEW_TYPE_WIDGET_WAVESIDEBAR -> new ItemWaveSideBar(context);
+            case ViewBean.VIEW_TYPE_WIDGET_MATERIALBUTTON -> new ItemMaterialButton(context);
+            case ViewBean.VIEW_TYPE_WIDGET_SIGNINBUTTON -> new ItemSignInButton(context);
+            case ViewBean.VIEW_TYPE_WIDGET_CIRCLEIMAGEVIEW -> new ItemCircleImageView(context);
+            case ViewBean.VIEW_TYPE_WIDGET_LOTTIEANIMATIONVIEW -> new ItemLottieAnimation(context);
+            case ViewBean.VIEW_TYPE_WIDGET_YOUTUBEPLAYERVIEW -> new ItemYoutubePlayer(context);
+            case ViewBean.VIEW_TYPE_WIDGET_OTPVIEW -> new ItemOTPView(context);
+            case ViewBean.VIEW_TYPE_WIDGET_CODEVIEW -> new ItemCodeView(context);
+            case ViewBean.VIEW_TYPE_WIDGET_RECYCLERVIEW -> new ItemRecyclerView(context);
+            case ViewBean.VIEW_TYPE_LAYOUT_CONSTRAINTLAYOUT -> new ItemConstraintLayout(context);
+            case ViewBean.VIEW_TYPE_LAYOUT_FRAMELAYOUT -> new ItemFrameLayout(context);
+            case ViewBean.VIEW_TYPE_LAYOUT_INCLUDE -> new ItemInclude(context);
+            case ViewBean.VIEW_TYPE_WIDGET_VIEW -> new ItemPlainView(context);
             default -> getUnknownItemView(viewBean);
         };
         item.setId(++viewIdCounter);
@@ -1569,30 +1565,12 @@ public class ViewPane extends RelativeLayout {
     }
 
     public String getXmlString(String key) {
-        if (sc_id == null) return key;
-        if (xmlStringCache == null || !sc_id.equals(xmlStringCacheScId)) {
-            xmlStringCache = new HashMap<>();
-            xmlStringCacheScId = sc_id;
-            String filePath = SketchwarePaths.getProjectResourceValuesFilePath(sc_id, "strings.xml");
-            ArrayList<HashMap<String, Object>> stringsListMap = new ArrayList<>();
-            new StringResourceResolver().convertXmlStringsToListMap(FileUtil.readFileIfExist(filePath), stringsListMap);
-            for (HashMap<String, Object> map : stringsListMap) {
-                Object keyObj = map.get("key");
-                Object textObj = map.get("text");
-                if (keyObj != null && textObj != null) {
-                    xmlStringCache.put(stringsStart + keyObj.toString().trim(), textObj.toString());
-                }
-            }
-        }
-        if (key.equals("@string/app_name") && !xmlStringCache.containsKey(key)) {
-            return MapValueHelper.getString(ProjectListManager.getProjectById(sc_id), "my_app_name");
-        }
-        String value = xmlStringCache.get(key);
-        return value != null ? value : key;
+        if (sc_id == null || key == null) return key;
+        return ProjectStrings.resolve(sc_id, key);
     }
 
     public void invalidateXmlStringCache() {
-        xmlStringCache = null;
+        // ProjectStrings manages its own versioned cache and listener notifications.
     }
 
     private void updateEditText(EditText editText, ViewBean viewBean) {
