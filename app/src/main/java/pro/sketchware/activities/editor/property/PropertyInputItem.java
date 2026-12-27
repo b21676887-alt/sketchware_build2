@@ -57,6 +57,7 @@ import pro.sketchware.core.validation.LengthRangeValidator;
 import pro.sketchware.core.project.ProjectDataManager;
 import pro.sketchware.core.project.ProjectListManager;
 import pro.sketchware.core.project.SketchwarePaths;
+import pro.sketchware.util.ProjectStrings;
 import pro.sketchware.util.UIHelper;
 import pro.sketchware.core.project.BlockConstants;
 import pro.sketchware.util.ViewUtil;
@@ -69,7 +70,6 @@ import pro.sketchware.databinding.PropertyInputItemBinding;
 import pro.sketchware.databinding.PropertyPopupHybridBinding;
 import pro.sketchware.databinding.PropertyPopupInputTextBinding;
 import pro.sketchware.databinding.PropertyPopupParentAttrBinding;
-import pro.sketchware.databinding.PropertyInputItemBinding;
 import pro.sketchware.databinding.StyleEditorAddAttrBinding;
 import pro.sketchware.lib.base.BaseTextWatcher;
 import pro.sketchware.lib.highlighter.SyntaxScheme;
@@ -153,7 +153,11 @@ public class PropertyInputItem extends RelativeLayout implements View.OnClickLis
 
     public void setValue(String value) {
         this.value = value;
-        tvValue.setText(value);
+        String displayValue = value;
+        if ("property_text".equals(key) || "property_hint".equals(key)) {
+            displayValue = resolveStringReference(displayValue);
+        }
+        tvValue.setText(displayValue);
     }
 
     public void setBean(ViewBean bean) {
@@ -575,7 +579,11 @@ public class PropertyInputItem extends RelativeLayout implements View.OnClickLis
             setupAutoCompleteTextView(binding.edTiAutoCompleteInput);
         }
 
-        lengthValidator.setText(value);
+        String initialValue = value;
+        if (!isInject && ("property_text".equals(key) || "property_hint".equals(key))) {
+            initialValue = resolveStringReference(initialValue);
+        }
+        lengthValidator.setText(initialValue);
         dialog.setView(binding.getRoot());
         dialog.setPositiveButton(Helper.getResString(R.string.common_word_save), (v, which) ->
                 handleSave(lengthValidator, binding.edInput, binding.edTiAutoCompleteInput, binding.tiAutoCompleteInput, isInject, v));
@@ -598,6 +606,26 @@ public class PropertyInputItem extends RelativeLayout implements View.OnClickLis
             }
         });
         alertDialog.show();
+    }
+
+    private String resolveStringReference(String input) {
+        if (input == null) return null;
+        String trimmed = input.trim();
+        if (!trimmed.startsWith(stringsStart)) return input;
+
+        if (stringsListMap.isEmpty()) {
+            loadStringsListMap();
+        }
+
+        String keyOnly = trimmed.substring(stringsStart.length());
+        for (HashMap<String, Object> map : stringsListMap) {
+            Object keyObj = map.get("key");
+            if (keyObj != null && keyOnly.equals(String.valueOf(keyObj))) {
+                Object textObj = map.get("text");
+                if (textObj != null) return String.valueOf(textObj);
+            }
+        }
+        return input;
     }
 
     private void setupAutoCompleteTextView(MaterialAutoCompleteTextView autoCompleteTextView) {
@@ -652,12 +680,13 @@ public class PropertyInputItem extends RelativeLayout implements View.OnClickLis
     }
 
     private void loadStringsListMap() {
-        String filePath = SketchwarePaths.getProjectResourceValuesFilePath(sc_id, "strings.xml");
+        stringsListMap.clear();
+        if (sc_id == null) return;
+        String filePath = ProjectStrings.getStringsPath(sc_id);
         StringResourceResolver stringResourceResolver = new StringResourceResolver();
         stringResourceResolver.convertXmlStringsToListMap(FileUtil.readFileIfExist(filePath), stringsListMap);
 
-        if (!stringResourceResolver.isXmlStringsExist(stringsListMap, "app_name") &&
-                filePath != null) {
+        if (!stringResourceResolver.isXmlStringsExist(stringsListMap, "app_name")) {
             HashMap<String, Object> map = new HashMap<>();
             map.put("key", "app_name");
             map.put("text", MapValueHelper.getString(ProjectListManager.getProjectById(sc_id), "my_app_name"));
