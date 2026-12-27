@@ -109,7 +109,6 @@ public class PropertyInputItem extends RelativeLayout implements View.OnClickLis
             case "property_text" -> icon = R.drawable.ic_mtrl_text_select;
             case "property_hint" -> icon = R.drawable.ic_mtrl_bulb;
             case "property_weight", "property_weight_sum" -> icon = R.drawable.ic_mtrl_weight;
-            case "property_elevation" -> icon = R.drawable.ic_mtrl_elevation;
             case "property_rotate" -> icon = R.drawable.ic_mtrl_rotate;
             case "property_lines" -> icon = R.drawable.ic_mtrl_numbers;
             case "property_progress" -> icon = R.drawable.ic_mtrl_prog_min;
@@ -122,7 +121,6 @@ public class PropertyInputItem extends RelativeLayout implements View.OnClickLis
             case "property_inject" -> icon = R.drawable.ic_mtrl_code;
             case "property_convert" -> icon = R.drawable.ic_mtrl_switch;
             case "property_text_size" -> icon = R.drawable.ic_mtrl_font;
-            case "property_visibility" -> icon = R.drawable.ic_mtrl_visibility;
         }
         imageView.setImageResource(icon);
     }
@@ -211,14 +209,6 @@ public class PropertyInputItem extends RelativeLayout implements View.OnClickLis
                         Helper.getText(tvName),
                         safeParseFloat(value, 0f),
                         0f, 10f, 1f, true);
-                case "property_elevation" -> {
-                    float currentVal = safeParseFloat(value, 0f);
-                    float maxRange = Math.max(24f, currentVal);
-                    showHybridSliderDialog(
-                            Helper.getText(tvName),
-                            currentVal,
-                            0f, maxRange, 1f, true);
-                }
                 case "property_lines" -> {
                     float currentVal = safeParseFloat(value, 0f);
                     float maxRange = Math.max(20f, currentVal);
@@ -243,7 +233,6 @@ public class PropertyInputItem extends RelativeLayout implements View.OnClickLis
                         Helper.getText(tvName),
                         safeParseFloat(value, 1f),
                         0f, 50f, 1f, true);
-                case "property_visibility" -> showVisibilityDialog();
                 case "property_convert" -> showAutoCompleteDialog();
                 case "property_inject" -> showInjectDialog();
             }
@@ -479,7 +468,7 @@ public class PropertyInputItem extends RelativeLayout implements View.OnClickLis
             textView.setText(Math.round(value) + "°");
         } else if (key.equals("property_text_size")) {
             textView.setText(Math.round(value) + "sp");
-        } else if (key.equals("property_divider_height") || key.equals("property_elevation")) {
+        } else if (key.equals("property_divider_height")) {
             textView.setText(Math.round(value) + "dp");
         } else if (isInteger) {
             textView.setText(String.valueOf(Math.round(value)));
