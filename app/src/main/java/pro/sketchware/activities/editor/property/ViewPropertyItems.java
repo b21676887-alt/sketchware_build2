@@ -795,13 +795,15 @@ public class ViewPropertyItems extends LinearLayout implements PropertyChangedCa
                     case "property_convert" -> bean.convert = inputItem.getValue();
                     case "property_inject" -> bean.inject = inputItem.getValue();
                     case "property_text" -> {
-                        String ref = ProjectStrings.assign(sc_id, bean.id, ProjectStrings.FIELD_TEXT, inputItem.getValue());
-                        bean.text.text = ref;
+                        String currentText = bean.text != null ? bean.text.text : null;
+                        String ref = ProjectStrings.assign(sc_id, bean.id, ProjectStrings.FIELD_TEXT, currentText, inputItem.getValue());
+                        if (bean.text != null) bean.text.text = ref;
                         if (!ref.equals(inputItem.getValue())) inputItem.setValue(ref);
                     }
                     case "property_hint" -> {
-                        String ref = ProjectStrings.assign(sc_id, bean.id, ProjectStrings.FIELD_HINT, inputItem.getValue());
-                        bean.text.hint = ref;
+                        String currentHint = bean.text != null ? bean.text.hint : null;
+                        String ref = ProjectStrings.assign(sc_id, bean.id, ProjectStrings.FIELD_HINT, currentHint, inputItem.getValue());
+                        if (bean.text != null) bean.text.hint = ref;
                         if (!ref.equals(inputItem.getValue())) inputItem.setValue(ref);
                     }
                     case "property_text_size" -> bean.text.textSize = FormatUtil.safeParseInt(inputItem.getValue(), bean.text.textSize);
