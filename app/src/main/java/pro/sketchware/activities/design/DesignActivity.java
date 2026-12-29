@@ -39,6 +39,7 @@ import java.util.Set;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import pro.sketchware.beans.ProjectResourceBean;
 import pro.sketchware.beans.ViewBean;
 
 import androidx.activity.OnBackPressedCallback;
@@ -95,6 +96,7 @@ import pro.sketchware.activities.design.fragments.ComponentListFragment;
 import pro.sketchware.core.project.ViewHistoryManager;
 import pro.sketchware.core.project.ProjectDataStore;
 import pro.sketchware.core.project.ProjectDataManager;
+import pro.sketchware.core.project.ProjectFileManager;
 import pro.sketchware.core.project.ResourceManager;
 import pro.sketchware.core.project.ProjectListManager;
 import pro.sketchware.core.async.TaskHost;
@@ -792,7 +794,7 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
                 }
             }
 
-            boolean appCompat = ProjectDataManager.getLibraryManager(sc_id).isAppCompatEnabled();
+            boolean appCompat = new pro.sketchware.util.library.Material3LibraryManager(sc_id).isAppCompatEnabled();
             List<String> roots = new ArrayList<>();
             roots.add(getString(R.string.ai_layout_generator_root_auto));
             roots.add("LinearLayout");
@@ -828,9 +830,11 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
                         new pro.sketchware.ia.layout.LayoutComponentRegistry();
                 List<String> componentNames = new ArrayList<>(registry.all());
                 ResourceManager resManager = ProjectDataManager.getResourceManager(sc_id);
-                int images = (resManager == null || resManager.getImages() == null) ? 0 : resManager.getImages().size();
-                int layouts = ProjectDataManager.getFileManager(sc_id).getXmlFiles().size()
-                        + ProjectDataManager.getFileManager(sc_id).getCustomViews().size() - 1;
+                int images = (resManager == null || resManager.images == null) ? 0 : resManager.images.size();
+                ProjectFileManager fileManager = ProjectDataManager.getFileManager(sc_id);
+                int xmlCount = (fileManager == null || fileManager.getXmlNames() == null) ? 0 : fileManager.getXmlNames().size();
+                int customCount = (fileManager == null || fileManager.getCustomViews() == null) ? 0 : fileManager.getCustomViews().size();
+                int layouts = xmlCount + customCount - 1;
                 int colors = countColors();
                 capabilities.setText(getString(R.string.ai_layout_generator_capabilities_body,
                         String.join(", ", componentNames), images, colors, Math.max(0, layouts)));
@@ -1185,11 +1189,10 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
         Set<String> drawables = new HashSet<>();
         try {
             ResourceManager resources = ProjectDataManager.getResourceManager(sc_id);
-            if (resources != null && resources.getImages() != null) {
-                for (HashMap<String, Object> img : resources.getImages()) {
-                    Object name = img.get("name");
-                    if (name != null && !name.toString().trim().isEmpty()) {
-                        drawables.add("@drawable/" + name.toString().trim());
+            if (resources != null && resources.images != null) {
+                for (ProjectResourceBean img : resources.images) {
+                    if (img != null && img.resName != null && !img.resName.trim().isEmpty()) {
+                        drawables.add("@drawable/" + img.resName.trim());
                     }
                 }
             }

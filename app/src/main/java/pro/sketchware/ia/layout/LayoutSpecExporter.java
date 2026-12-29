@@ -67,9 +67,10 @@ public final class LayoutSpecExporter {
                             attrs.put("android:paddingBottom", bean.layout.paddingBottom + "dp");
                         }
                     }
-                    if (bean.text != null && !bean.text.isEmpty()) {
-                        attrs.put("android:text", bean.text);
+                    if (bean.text != null && bean.text.text != null && !bean.text.text.trim().isEmpty()) {
+                            attrs.put("android:text", bean.text.text);
                     }
+                        
                     item.put("attributes", attrs);
                     viewsArray.put(item);
                 }
