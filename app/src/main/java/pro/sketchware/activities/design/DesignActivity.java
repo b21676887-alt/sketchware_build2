@@ -29,7 +29,6 @@ import androidx.appcompat.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.widget.LinearLayout;
-import android.widget.CheckBox;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import android.util.Base64;
@@ -91,7 +90,6 @@ import pro.sketchware.util.io.SharedPrefsHelper;
 import pro.sketchware.util.DeviceUtil;
 import pro.sketchware.core.codegen.LayoutGenerator;
 import pro.sketchware.activities.design.fragments.ViewEditorFragment;
-import pro.sketchware.util.SketchToast;
 import pro.sketchware.core.project.BlockHistoryManager;
 import pro.sketchware.activities.design.fragments.ComponentListFragment;
 import pro.sketchware.core.project.ViewHistoryManager;
@@ -126,6 +124,7 @@ import pro.sketchware.activities.resourceseditor.ResourcesEditorActivity;
 import pro.sketchware.dialogs.BuildSettingsBottomSheet;
 import pro.sketchware.util.FileUtil;
 import pro.sketchware.util.SketchwareUtil;
+import pro.sketchware.utility.ProjectStrings;
 import pro.sketchware.util.apk.ApkSignatures;
 import pro.sketchware.beans.HistoryViewBean;
 import pro.sketchware.tools.InjectRootLayoutManager;
@@ -133,9 +132,9 @@ import pro.sketchware.tools.ViewBeanParser;
 import mod.sketchlibx.search.GlobalSearchDialog;
 import de.hdodenhof.circleimageview.CircleImageView;
 
-
-
 public class DesignActivity extends BaseAppCompatActivity implements View.OnClickListener {
+    private static final long MAX_AI_REFERENCE_IMAGE_BYTES = 4L * 1024L * 1024L;
+
     private String sc_id;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final FirebaseCrashlytics crashlytics = getFirebaseCrashlytics();
@@ -158,7 +157,7 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
     private String currentJavaFileName;
     private ViewEditorFragment viewTabAdapter;
     private StringsTabFragment stringsTabAdapter;
-    
+
     private Toolbar toolbar;
     private AlertDialog aiLayoutLoadingDialog;
     private TextView aiLayoutLoadingTitle;
@@ -166,7 +165,7 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
     private TextView aiLayoutReferenceImageLabel;
     private LinearLayout aiLayoutReferenceImagePreviewList;
     private final ArrayList<Uri> aiLayoutReferenceImageUris = new ArrayList<>();
-    
+
     private final ActivityResultLauncher<Intent> openCollectionManager = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
         if (result.getResultCode() == RESULT_OK) {
             if (viewTabAdapter != null) {
@@ -257,8 +256,6 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
         ProjectDataManager.getLibraryManager(sc_id, haveSavedState);
         ViewHistoryManager.getInstance(sc_id);
         BlockHistoryManager.getInstance(sc_id);
-        // Resource backup is now lazy �?ensureBackedUp() is called
-        // before any resource modification, not eagerly on project open.
     }
 
     private ProjectFileBean getDefaultProjectFile() {
@@ -697,7 +694,6 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
         } else {
             registerReceiver(buildCancelReceiver, filter);
         }
-
     }
 
     private boolean isDebugApkExists() {
@@ -724,7 +720,6 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
         try {
             unregisterReceiver(buildCancelReceiver);
         } catch (IllegalArgumentException ignored) {
-            // Receiver was never registered (e.g. onCreate returned early when sc_id was missing)
         }
     }
 
@@ -733,7 +728,6 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
         getMenuInflater().inflate(R.menu.design_menu, menu);
         return true;
     }
-    
 
     @Override
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
@@ -751,8 +745,7 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
 
         return super.onOptionsItemSelected(item);
     }
-    
-    
+
     // ==========================================
     // الخدمات المضافة: 1. الذكاء الاصطناعي وتوليد التخطيطات
     // ==========================================
@@ -762,6 +755,11 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
             TextInputEditText promptInput = dialogView.findViewById(R.id.input_text);
             TextInputLayout promptContainer = dialogView.findViewById(R.id.input_layout_container);
             TextInputEditText referenceNotesInput = dialogView.findViewById(R.id.reference_image_notes);
+            com.google.android.material.button.MaterialButtonToggleGroup modeGroup = dialogView.findViewById(R.id.mode_group);
+            TextView modeHint = dialogView.findViewById(R.id.mode_hint);
+            com.google.android.material.textfield.MaterialAutoCompleteTextView rootInput = dialogView.findViewById(R.id.root_container);
+            com.google.android.material.chip.ChipGroup examples = dialogView.findViewById(R.id.example_chips);
+            TextView capabilities = dialogView.findViewById(R.id.capabilities);
             aiLayoutReferenceImageLabel = dialogView.findViewById(R.id.reference_image_label);
             aiLayoutReferenceImagePreviewList = dialogView.findViewById(R.id.reference_image_preview_list);
             MaterialButton selectReferenceImageButton = dialogView.findViewById(R.id.button_select_reference_image);
@@ -771,8 +769,76 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
                 selectReferenceImageButton.setOnClickListener(v -> selectAiLayoutReferenceImages.launch("image/*"));
             }
 
+            ProjectFileBean activeFile = editorViewModel.getActiveProjectFile();
+            String xmlName = activeFile != null ? activeFile.getXmlName() : "layout";
+            List<ViewBean> currentViews = activeFile != null
+                    ? ProjectDataManager.getProjectDataManager(sc_id).getViews(xmlName)
+                    : null;
+            boolean hasViews = currentViews != null && !currentViews.isEmpty();
+
+            if (modeGroup != null) {
+                if (modeHint != null) {
+                    modeGroup.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
+                        if (!isChecked) return;
+                        modeHint.setText(getString(checkedId == R.id.mode_edit
+                                ? R.string.ai_layout_generator_mode_edit_hint
+                                : R.string.ai_layout_generator_mode_create_hint, xmlName));
+                    });
+                }
+                modeGroup.check(hasViews ? R.id.mode_edit : R.id.mode_create);
+                if (modeHint != null) {
+                    modeHint.setText(getString(hasViews ? R.string.ai_layout_generator_mode_edit_hint
+                            : R.string.ai_layout_generator_mode_create_hint, xmlName));
+                }
+            }
+
+            boolean appCompat = ProjectDataManager.getLibraryManager(sc_id).isAppCompatEnabled();
+            List<String> roots = new ArrayList<>();
+            roots.add(getString(R.string.ai_layout_generator_root_auto));
+            roots.add("LinearLayout");
+            if (appCompat) roots.add("ConstraintLayout");
+            roots.add("RelativeLayout");
+            roots.add("FrameLayout");
+            roots.add("ScrollView");
+            if (rootInput != null) {
+                rootInput.setSimpleItems(roots.toArray(new String[0]));
+                rootInput.setText(roots.get(0), false);
+            }
+
+            if (examples != null && promptInput != null) {
+                int[][] exampleTexts = {
+                        {R.string.ai_layout_generator_example_login, R.string.ai_layout_generator_example_login_prompt},
+                        {R.string.ai_layout_generator_example_profile, R.string.ai_layout_generator_example_profile_prompt},
+                        {R.string.ai_layout_generator_example_settings, R.string.ai_layout_generator_example_settings_prompt},
+                        {R.string.ai_layout_generator_example_card, R.string.ai_layout_generator_example_card_prompt},
+                        {R.string.ai_layout_generator_example_form, R.string.ai_layout_generator_example_form_prompt}};
+                for (int[] example : exampleTexts) {
+                    com.google.android.material.chip.Chip chip = new com.google.android.material.chip.Chip(this);
+                    chip.setText(example[0]);
+                    chip.setOnClickListener(v -> {
+                        promptInput.setText(example[1]);
+                        promptInput.setSelection(promptInput.length());
+                    });
+                    examples.addView(chip);
+                }
+            }
+
+            if (capabilities != null) {
+                pro.sketchware.ia.layout.LayoutComponentRegistry registry =
+                        new pro.sketchware.ia.layout.LayoutComponentRegistry();
+                List<String> componentNames = new ArrayList<>(registry.all());
+                ResourceManager resManager = ProjectDataManager.getResourceManager(sc_id);
+                int images = (resManager == null || resManager.getImages() == null) ? 0 : resManager.getImages().size();
+                int layouts = ProjectDataManager.getFileManager(sc_id).getXmlFiles().size()
+                        + ProjectDataManager.getFileManager(sc_id).getCustomViews().size() - 1;
+                int colors = countColors();
+                capabilities.setText(getString(R.string.ai_layout_generator_capabilities_body,
+                        String.join(", ", componentNames), images, colors, Math.max(0, layouts)));
+            }
+
             var dialog = new MaterialAlertDialogBuilder(this)
                     .setTitle(R.string.ai_layout_generator_title)
+                    .setIcon(R.drawable.ic_mtrl_auto_awesome)
                     .setView(dialogView)
                     .setPositiveButton(R.string.common_word_generate, null)
                     .setNegativeButton(R.string.common_word_cancel, null)
@@ -797,6 +863,16 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
                     promptContainer.setError(null);
                 }
 
+                boolean editing = modeGroup != null
+                        ? modeGroup.getCheckedButtonId() == R.id.mode_edit
+                        : hasViews;
+                String rootPreference = rootInput != null && rootInput.getText() != null
+                        ? rootInput.getText().toString()
+                        : "";
+                if (rootPreference.equals(roots.get(0))) {
+                    rootPreference = "";
+                }
+
                 dialog.dismiss();
                 showAiLayoutLoadingDialog(
                         R.string.ai_layout_generator_loading_title,
@@ -805,7 +881,7 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
                 String referenceNotes = referenceNotesInput != null && referenceNotesInput.getText() != null
                         ? referenceNotesInput.getText().toString().trim()
                         : "";
-                generateAndApplyLayoutAsync(prompt, isIncludeCurrentLayoutEnabled(dialogView), referenceNotes, new ArrayList<>(aiLayoutReferenceImageUris));
+                generateAndApplyLayoutAsync(prompt, editing, rootPreference, referenceNotes, new ArrayList<>(aiLayoutReferenceImageUris));
             }));
 
             dialog.show();
@@ -815,9 +891,15 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
         }
     }
 
-    private boolean isIncludeCurrentLayoutEnabled(View dialogView) {
-        View checkboxView = dialogView.findViewById(R.id.checkbox_include_current);
-        return checkboxView instanceof CheckBox checkBox && checkBox.isChecked();
+    private int countColors() {
+        String colors = FileUtil.readFileIfExist(SketchwarePaths.getMyscPath(sc_id) + "/files/resource/values/colors.xml");
+        int count = 0;
+        int index = 0;
+        while ((index = colors.indexOf("<color ", index)) >= 0) {
+            count++;
+            index++;
+        }
+        return count;
     }
 
     private void showAiLayoutLoadingDialog(int titleResId, String subtitle) {
@@ -874,7 +956,7 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
         generateAndApplyLayoutAsync("Refactor this layout into a modern Material 3 design. " +
                 "CRITICAL: You must preserve the original hierarchy and architecture of the user's layout. " +
                 "DO NOT add Toolbars, ActionBars, or any outer components. " +
-                "Only swap individual widgets for their modern Material 3 equivalents while maintaining all properties.", true, "", new ArrayList<>());
+                "Only swap individual widgets for their modern Material 3 equivalents while maintaining all properties.", true, "", "", new ArrayList<>());
     }
 
     private void resetRootLayout() {
@@ -884,7 +966,7 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
         try {
             var rootLayoutManager = new InjectRootLayoutManager(sc_id);
             rootLayoutManager.set(xmlName, InjectRootLayoutManager.getDefaultRootLayout());
-            
+
             if (viewTabAdapter != null) {
                 viewTabAdapter.refreshAllViews();
                 refreshViewTabAdapter();
@@ -902,7 +984,13 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
         }
     }
 
-    private void generateAndApplyLayoutAsync(String prompt, boolean includeCurrentLayout, String referenceNotes, List<Uri> referenceImageUris) {
+    private void generateAndApplyLayoutAsync(
+            String prompt,
+            boolean editing,
+            String rootPreference,
+            String referenceNotes,
+            List<Uri> referenceImageUris
+    ) {
         ProjectFileBean activeFile = editorViewModel.getActiveProjectFile();
         if (activeFile == null) {
             dismissAiLayoutLoadingDialog();
@@ -910,38 +998,42 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
             return;
         }
         List<Uri> referenceImageUrisSnapshot = referenceImageUris == null ? new ArrayList<>() : new ArrayList<>(referenceImageUris);
+        String xmlName = activeFile.getXmlName();
+
+        // Snapshot of the editor state, taken on the main thread.
+        ArrayList<ViewBean> currentViews = new ArrayList<>();
+        for (ViewBean bean : ProjectDataManager.getProjectDataManager(sc_id).getViews(xmlName)) {
+            currentViews.add(bean.clone());
+        }
+        InjectRootLayoutManager.Root currentRoot = new InjectRootLayoutManager(sc_id).getLayoutByFileName(xmlName);
+
         new Thread(() -> {
             try {
-                String currentLayoutXml = null;
-                String xmlName = activeFile.getXmlName();
-                
-                // الحصول على سجل المحادثات والتصميمات السابقة
-                pro.sketchware.ia.LayoutHistoryManager historyManager = new pro.sketchware.ia.LayoutHistoryManager(getApplicationContext());
-                List<pro.sketchware.ia.LayoutHistoryManager.HistoryEntry> history = historyManager.getHistory(sc_id, xmlName);
-                
-                // إذا تم تفعيل تضمين التخطيط الحالي، نقوم بقراءته
-                if (includeCurrentLayout) {
-                    updateAiLayoutLoadingDialog(getString(R.string.ai_layout_generator_reading_context));
-                    try {
-                        var xmlGenerator = new LayoutGenerator(projectFilePaths.buildConfig, activeFile);
-                        var projectDataManager = ProjectDataManager.getProjectDataManager(sc_id);
-                        xmlGenerator.setViews(ProjectDataStore.getSortedRootViews(projectDataManager.getViews(xmlName)), projectDataManager.getFabView(xmlName));
-                        currentLayoutXml = xmlGenerator.toXmlString();
-                    } catch (Exception e) {
-                        Log.e("DesignActivity", "Erro ao obter layout atual", e);
-                    }
-                }
-                
-                String referenceContext = buildReferenceContext(referenceNotes, referenceImageUrisSnapshot);
-                List<String> availableDrawables = getAvailableProjectDrawables();
+                pro.sketchware.ia.LayoutHistoryManager historyManager =
+                        new pro.sketchware.ia.LayoutHistoryManager(getApplicationContext());
+                List<pro.sketchware.ia.LayoutHistoryManager.HistoryEntry> history =
+                        historyManager.getHistory(sc_id, xmlName);
+
+                updateAiLayoutLoadingDialog(getString(R.string.ai_layout_generator_reading_context));
                 List<String> referenceImageDataUrls = buildReferenceImageDataUrls(referenceImageUrisSnapshot);
+                pro.sketchware.ia.layout.LayoutComponentRegistry registry =
+                        new pro.sketchware.ia.layout.LayoutComponentRegistry();
+                String currentSpec = "";
+                if (editing && !currentViews.isEmpty()) {
+                    currentSpec = new pro.sketchware.ia.layout.LayoutSpecExporter(sc_id, registry)
+                            .export(currentRoot.getClassName(), currentRoot.getAttributes(), currentViews);
+                }
+                pro.sketchware.ia.layout.LayoutProjectContext projectContext =
+                        new pro.sketchware.ia.layout.LayoutProjectContext(
+                                currentSpec, getAvailableProjectDrawables(), referenceNotes, referenceImageDataUrls);
 
                 updateAiLayoutLoadingDialog(getString(R.string.ai_layout_generator_loading_subtitle));
-                pro.sketchware.ia.GeradorDeLayout gerador = new pro.sketchware.ia.GeradorDeLayout(
-                        prompt, currentLayoutXml, history, referenceContext,
-                        availableDrawables, referenceImageDataUrls);
-                final String cleanXml = gerador.gerarLayout();
-                ParsedGeneratedLayout generatedLayout = prepareGeneratedLayout(cleanXml);
+                pro.sketchware.ia.GeradorDeLayout.Result generated = new pro.sketchware.ia.GeradorDeLayout(
+                        prompt, editing, rootPreference, projectContext, registry, history).generate();
+                ParsedGeneratedLayout generatedLayout = prepareGeneratedLayout(generated.xml);
+
+                // Generated texts become string resources owned by each widget, exactly like dropped widgets.
+                ProjectStrings.externalize(sc_id, generatedLayout.parsedLayout, true);
 
                 updateAiLayoutLoadingDialog(getString(R.string.ai_layout_generator_loading_applying));
 
@@ -953,27 +1045,28 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
                         var projectDataManager = ProjectDataManager.getProjectDataManager(sc_id);
                         var historyViewBean = new HistoryViewBean();
                         historyViewBean.actionOverride(generatedLayout.parsedLayout, projectDataManager.getViews(xmlName));
-                        
-                        // التصحيح بناءً على دوال ViewHistoryManager الصحيحة
+
                         var viewHistoryManager = ViewHistoryManager.getInstance(sc_id);
                         viewHistoryManager.trimFutureHistory(xmlName);
                         viewHistoryManager.addHistoryEntry(xmlName, historyViewBean);
 
                         projectDataManager.getViews(xmlName).clear();
                         projectDataManager.getViews(xmlName).addAll(generatedLayout.parsedLayout);
-                        
+
                         if (viewTabAdapter != null) {
                             viewTabAdapter.refreshAllViews();
                             refreshViewTabAdapter();
                         }
 
                         SketchwareUtil.toast(getString(R.string.ai_layout_generator_success, xmlName));
-                        
-                        // حفظ المدخلات في السجل بعد النجاح
+
                         try {
-                            historyManager.saveHistoryEntry(sc_id, xmlName, prompt, cleanXml);
+                            String historyLayout = (generated.spec != null && !generated.spec.trim().isEmpty())
+                                    ? generated.spec
+                                    : generated.xml;
+                            historyManager.saveHistoryEntry(sc_id, xmlName, prompt, historyLayout);
                         } catch (Exception e) {
-                            Log.e("DesignActivity", "Erro ao salvar histórico", e);
+                            Log.e("DesignActivity", "Failed to save the AI layout history", e);
                         }
                     } catch (Exception parseExp) {
                         showAiLayoutErrorDialog(getString(R.string.ai_layout_generator_error_apply, getAiLayoutErrorDetail(parseExp)));
@@ -987,7 +1080,6 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
             }
         }).start();
     }
-
 
     private void showAiLayoutErrorDialog(String message) {
         runOnUiThread(() -> {
@@ -1011,7 +1103,12 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
         if (throwable == null) return getString(R.string.common_error_an_error_occurred);
         String message = throwable.getMessage();
         if (message == null || message.trim().isEmpty()) return getString(R.string.common_error_an_error_occurred);
-        return message.trim();
+        String trimmed = message.trim();
+        if ("A resposta da IA não retornou XML utilizável.".equals(trimmed)
+                || "The AI response did not return usable XML.".equals(trimmed)) {
+            return getString(R.string.ai_layout_generator_error_unusable_xml);
+        }
+        return trimmed;
     }
 
     private String getReferenceImageDisplayName(Uri uri) {
@@ -1053,22 +1150,6 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
-    private String buildReferenceContext(String referenceNotes, List<Uri> referenceImageUris) {
-        StringBuilder context = new StringBuilder();
-        if (referenceImageUris != null && !referenceImageUris.isEmpty()) {
-            context.append("Selected reference image URIs:\n");
-            for (int i = 0; i < referenceImageUris.size(); i++) {
-                Uri uri = referenceImageUris.get(i);
-                context.append(i + 1).append(". ").append(uri).append("\n");
-            }
-        }
-        if (referenceNotes != null && !referenceNotes.trim().isEmpty()) {
-            if (context.length() > 0) context.append('\n');
-            context.append("User reference notes: ").append(referenceNotes.trim());
-        }
-        return context.toString();
-    }
-
     private List<String> buildReferenceImageDataUrls(List<Uri> uris) {
         List<String> images = new ArrayList<>();
         if (uris == null) return images;
@@ -1079,7 +1160,12 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
                 if (input == null) continue;
                 byte[] buffer = new byte[8192];
                 int read;
+                long total = 0L;
                 while ((read = input.read(buffer)) != -1) {
+                    total += read;
+                    if (total > MAX_AI_REFERENCE_IMAGE_BYTES) {
+                        throw new java.io.IOException("Reference image exceeds 4 MB");
+                    }
                     output.write(buffer, 0, read);
                 }
                 String mime = getContentResolver().getType(uri);
@@ -1098,9 +1184,14 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
     private List<String> getAvailableProjectDrawables() {
         Set<String> drawables = new HashSet<>();
         try {
-            var resources = ProjectDataManager.getResourceManager(sc_id);
-            if (resources != null) {
-                // استخراج الموارد المتاحة
+            ResourceManager resources = ProjectDataManager.getResourceManager(sc_id);
+            if (resources != null && resources.getImages() != null) {
+                for (HashMap<String, Object> img : resources.getImages()) {
+                    Object name = img.get("name");
+                    if (name != null && !name.toString().trim().isEmpty()) {
+                        drawables.add("@drawable/" + name.toString().trim());
+                    }
+                }
             }
         } catch (Exception e) {
             Log.e("DesignActivity", "Failed to read project drawable resources", e);
@@ -1118,7 +1209,7 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
         Map<String, String> attrs = rootAttributes.second != null ? rootAttributes.second : new LinkedHashMap<>();
         for (Map.Entry<String, String> entry : attrs.entrySet()) {
             String key = entry.getKey();
-            if (key == null) continue;
+            if (key == null || key.startsWith("xmlns")) continue;
             sanitized.put(key.trim(), entry.getValue());
         }
         sanitized.put("android:layout_width", "match_parent");
@@ -1157,12 +1248,12 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
             openGlobalSearch();
         }
     }
-    
+
     private void openGlobalSearch() {
         GlobalSearchDialog dialog = new GlobalSearchDialog(sc_id, this);
         dialog.show(getSupportFragmentManager(), "GlobalSearch");
     }
-    
+
     private void showEventSearchPopup() {
         View anchor = toolbar.findViewById(R.id.design_option_menu_search);
         if (anchor == null) anchor = toolbar;
@@ -1180,20 +1271,20 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
         });
         searchPopupMenu.show();
     }
-    
+
     public void handleSearchResult(mod.sketchlibx.search.SearchResult result) {
         ProjectFileBean fileBean = ProjectDataManager.getFileManager(sc_id).getFileByXmlName(result.fileName);
         if (fileBean == null) {
             fileBean = ProjectDataManager.getFileManager(sc_id).getActivityByJavaName(result.fileName);
         }
-        
+
         if (fileBean != null) {
             showLoadingDialog();
             editorViewModel.selectProjectFile(fileBean);
             refreshFileSelector();
             viewPager.setCurrentItem(result.tabIndex, false);
             refresh();
-            
+
             new Handler(Looper.getMainLooper()).postDelayed(() -> {
                 try {
                     if (result.category.equals("View") && result.targetId != null) {
@@ -1211,8 +1302,6 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
             SketchwareUtil.toastError("Could not find file: " + result.fileName);
         }
     }
-    
-    
 
     @Override
     public void onPostCreate(Bundle savedInstanceState) {
@@ -1452,9 +1541,6 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
         });
     }
 
-    /**
-     * Opens {@link LogReaderActivity}.
-     */
     void toLogReader() {
         Intent intent = new Intent(getApplicationContext(), LogReaderActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -1462,82 +1548,49 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
         startActivity(intent);
     }
 
-    /**
-     * Opens {@link ManageCollectionActivity}.
-     */
     void toCollectionManager() {
         launchActivity(ManageCollectionActivity.class, openCollectionManager);
     }
 
-    /**
-     * Opens {@link AndroidManifestInjection}.
-     */
     void toAndroidManifestManager() {
         if (editorViewModel.getActiveProjectFile() == null) return;
         launchActivity(AndroidManifestInjection.class, null, new Pair<>("file_name", currentJavaFileName));
     }
 
-    /**
-     * Opens {@link ManageAppCompatActivity}.
-     */
     void toAppCompatInjectionManager() {
         ProjectFileBean projectFile = editorViewModel.getActiveProjectFile();
         if (projectFile == null) return;
         launchActivity(ManageAppCompatActivity.class, null, new Pair<>("file_name", projectFile.getXmlName()));
     }
 
-    /**
-     * Opens {@link ManageAssetsActivity}.
-     */
     void toAssetManager() {
         launchActivity(ManageAssetsActivity.class, null);
     }
 
-    /**
-     * Shows a {@link CustomBlocksDialog}.
-     */
     void toCustomBlocksViewer() {
         new CustomBlocksDialog().show(this, sc_id);
     }
 
-    /**
-     * Opens {@link ManageJavaActivity}.
-     */
     void toJavaManager() {
         launchActivity(ManageJavaActivity.class, null, new Pair<>("pkgName", projectFilePaths.packageName));
     }
 
-    /**
-     * Opens {@link ManagePermissionActivity}.
-     */
     void toPermissionManager() {
         launchActivity(ManagePermissionActivity.class, null);
     }
 
-    /**
-     * Opens {@link ManageProguardActivity}.
-     */
     void toProguardManager() {
         launchActivity(ManageProguardActivity.class, null);
     }
 
-    /**
-     * Opens {@link ManageResourceActivity}.
-     */
     void toResourceManager() {
         launchActivity(ManageResourceActivity.class, openResourcesManager);
     }
 
-    /**
-     * Opens {@link ResourcesEditorActivity}.
-     */
     void toResourceEditor() {
         launchActivity(ResourcesEditorActivity.class, openResourcesManager);
     }
 
-    /**
-     * Opens {@link ManageStringFogFragment}.
-     */
     void toStringFogManager() {
         var fragmentManager = getSupportFragmentManager();
         if (fragmentManager.findFragmentByTag("stringFogFragment") == null) {
@@ -1546,58 +1599,34 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
         }
     }
 
-    /**
-     * Opens {@link ManageFontActivity}.
-     */
     void toFontManager() {
         launchActivity(ManageFontActivity.class, null);
     }
 
-    /**
-     * Opens {@link ManageImageActivity}.
-     */
     void toImageManager() {
         launchActivity(ManageImageActivity.class, openImageManager);
     }
-    
-    /**
-     * Opens {@link ManageLottieActivity}.
-     */
+
     void toLottieManager() {
         launchActivity(ManageLottieActivity.class, null);
     }
 
-    /**
-     * Opens {@link ManageLibraryActivity}.
-     */
     void toLibraryManager() {
         launchActivity(ManageLibraryActivity.class, openLibraryManager);
     }
 
-    /**
-     * Opens {@link ManageViewActivity}.
-     */
     void toViewManager() {
         launchActivity(ManageViewActivity.class, openViewManager);
     }
 
-    /**
-     * Opens {@link ManageSoundActivity}.
-     */
     void toSoundManager() {
         launchActivity(ManageSoundActivity.class, null);
     }
 
-    /**
-     * Opens {@link SrcViewerActivity}.
-     */
     void toSourceCodeViewer() {
         launchActivity(SrcViewerActivity.class, null, new Pair<>("current", Helper.getText(fileName)));
     }
 
-    /**
-     * Opens {@link ManageXMLCommandActivity}.
-     */
     void toXMLCommandManager() {
         launchActivity(ManageXMLCommandActivity.class, null);
     }
@@ -1671,9 +1700,9 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
             }
         }
     }
-    
+
     public String getScId() {
-      return sc_id;
+        return sc_id;
     }
 
     private static FirebaseCrashlytics getFirebaseCrashlytics() {

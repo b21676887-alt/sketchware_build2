@@ -3948,5 +3948,30 @@
     <string name="widget_attr_help_constraint_vertical_chain_style">يُطبّق على العنصر الأول في السلسلة الرأسية.</string>
     <string name="widget_attr_help_constraint_width_percent">0..1 من الحاوية الأب، مع ضبط العرض على 0dp.</string>
     <string name="widget_attr_help_constraint_height_percent">0..1 من الحاوية الأب، مع ضبط الارتفاع على 0dp.</string>
+    <string name="ai_layout_generator_mode_edit">تعديل التخطيط</string>
+    <string name="ai_layout_generator_mode_create">إنشاء جديد</string>
+    <string name="ai_layout_generator_mode_edit_hint">يحدّث العناصر الحالية في %1$s مع الحفاظ على البنية قدر الإمكان.</string>
+    <string name="ai_layout_generator_mode_create_hint">يولّد تخطيطاً جديداً لـ %1$s ويستبدل العناصر الحالية.</string>
+
+    <string name="ai_layout_generator_root_label">الحاوية الجذرية</string>
+    <string name="ai_layout_generator_root_auto">تلقائي (مُستحسن)</string>
+
+    <string name="ai_layout_generator_example_login">تسجيل دخول</string>
+    <string name="ai_layout_generator_example_login_prompt">أنشئ شاشة تسجيل دخول أنيقة تتضمن حقلي البريد الإلكتروني وكلمة المرور، وخيار تذكرني، وزر دخول رئيسي، ورابط نسيت كلمة المرور.</string>
+
+    <string name="ai_layout_generator_example_profile">الملف الشخصي</string>
+    <string name="ai_layout_generator_example_profile_prompt">أنشئ شاشة ملف شخصي تتضمن صورة دائرية، والاسم، والنبذة، وصف إحصائيات، وزر تعديل الملف.</string>
+
+    <string name="ai_layout_generator_example_settings">الإعدادات</string>
+    <string name="ai_layout_generator_example_settings_prompt">أنشئ شاشة إعدادات بأقسام مجمّعة، ومفاتيح تبديل، وصفوف تنقل.</string>
+
+    <string name="ai_layout_generator_example_card">بطاقة</string>
+    <string name="ai_layout_generator_example_card_prompt">أنشئ بطاقة ملخص عصرية تحتوي على عنوان، وعنوان فرعي، وشارة، وفاصل، وزرّين للإجراءات.</string>
+
+    <string name="ai_layout_generator_example_form">نموذج</string>
+    <string name="ai_layout_generator_example_form_prompt">أنشئ نموذج إدخال منظماً بحقول معنونة، ونص توضيحي، وزر إرسال.</string>
+
+    <string name="ai_layout_generator_capabilities_title">قدرات المشروع</string>
+    <string name="ai_layout_generator_capabilities_body">المكوّنات: %1$s\nالصور: %2$d | الألوان: %3$d | التخطيطات: %4$d</string>
 
 </resources>

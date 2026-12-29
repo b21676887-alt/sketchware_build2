@@ -4747,5 +4747,31 @@ Do you want to continue?</string>
     <string name="widget_attr_help_constraint_vertical_chain_style">Applies to the first view of a vertical chain.</string>
     <string name="widget_attr_help_constraint_width_percent">0..1 of the parent, with width 0dp.</string>
     <string name="widget_attr_help_constraint_height_percent">0..1 of the parent, with height 0dp.</string>
+    
+    <string name="ai_layout_generator_mode_edit">Edit layout</string>
+    <string name="ai_layout_generator_mode_create">Create new</string>
+    <string name="ai_layout_generator_mode_edit_hint">Updates the existing views in %1$s while keeping your current structure where possible.</string>
+    <string name="ai_layout_generator_mode_create_hint">Generates a fresh layout for %1$s and replaces its current views.</string>
+
+    <string name="ai_layout_generator_root_label">Root container</string>
+    <string name="ai_layout_generator_root_auto">Auto (recommended)</string>
+
+    <string name="ai_layout_generator_example_login">Login</string>
+    <string name="ai_layout_generator_example_login_prompt">Create a clean login screen with email and password fields, remember me checkbox, primary sign-in button, and forgot password link.</string>
+
+    <string name="ai_layout_generator_example_profile">Profile</string>
+    <string name="ai_layout_generator_example_profile_prompt">Create a user profile screen with a circular avatar, name, bio, stats row, and edit profile action button.</string>
+
+    <string name="ai_layout_generator_example_settings">Settings</string>
+    <string name="ai_layout_generator_example_settings_prompt">Create a settings screen with grouped sections, switch toggles, and navigation rows.</string>
+
+    <string name="ai_layout_generator_example_card">Card</string>
+    <string name="ai_layout_generator_example_card_prompt">Create a modern summary card with a title, subtitle, badge, divider, and two action buttons.</string>
+
+    <string name="ai_layout_generator_example_form">Form</string>
+    <string name="ai_layout_generator_example_form_prompt">Create a structured submission form with labeled input fields, helper text, and a submit button.</string>
+
+    <string name="ai_layout_generator_capabilities_title">Project capabilities</string>
+    <string name="ai_layout_generator_capabilities_body">Components: %1$s\nImages: %2$d | Colors: %3$d | Layouts: %4$d</string>
 
 </resources>
