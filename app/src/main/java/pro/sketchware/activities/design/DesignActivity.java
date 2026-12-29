@@ -124,7 +124,7 @@ import pro.sketchware.activities.resourceseditor.ResourcesEditorActivity;
 import pro.sketchware.dialogs.BuildSettingsBottomSheet;
 import pro.sketchware.util.FileUtil;
 import pro.sketchware.util.SketchwareUtil;
-import pro.sketchware.utility.ProjectStrings;
+import pro.sketchware.util.ProjectStrings;
 import pro.sketchware.util.apk.ApkSignatures;
 import pro.sketchware.beans.HistoryViewBean;
 import pro.sketchware.tools.InjectRootLayoutManager;
