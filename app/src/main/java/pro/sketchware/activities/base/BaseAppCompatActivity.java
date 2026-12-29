@@ -12,16 +12,24 @@ import android.view.View;
 
 import androidx.activity.EdgeToEdge;
 import androidx.activity.SystemBarStyle;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import pro.sketchware.widgets.LoadingDialog;
+import java.util.ArrayList;
+import java.util.concurrent.Future;
+import java.util.function.Consumer;
+
 import com.google.firebase.analytics.FirebaseAnalytics;
 
-import pro.sketchware.dialogs.ProgressDialog;
 import pro.sketchware.activities.settings.fragments.language.LanguageOverrideContextWrapper;
+import pro.sketchware.core.async.BackgroundTasks;
+import pro.sketchware.core.async.TaskHost;
+import pro.sketchware.dialogs.ProgressDialog;
+import pro.sketchware.util.SystemBarInsets;
 import pro.sketchware.util.UI;
+import pro.sketchware.widgets.LoadingDialog;
 
 public abstract class BaseAppCompatActivity extends AppCompatActivity {
 
@@ -29,6 +37,72 @@ public abstract class BaseAppCompatActivity extends AppCompatActivity {
 
     protected ProgressDialog progressDialog;
     private LoadingDialog lottieDialog;
+    private final ArrayList<Future<?>> taskFutures = new ArrayList<>();
+    private boolean laysOutEdgeToEdge;
+
+    public void addTask(Future<?> future) {
+        if (future != null) {
+            taskFutures.add(future);
+        }
+    }
+
+    public void cancelTasks() {
+        for (Future<?> future : taskFutures) {
+            if (future != null && !future.isDone() && !future.isCancelled()) {
+                future.cancel(true);
+            }
+        }
+        taskFutures.clear();
+    }
+
+    public boolean isActivityAlive() {
+        return !isFinishing() && !isDestroyed();
+    }
+
+    public void runIoTask(
+            String tag,
+            BackgroundTasks.ThrowingRunnable work,
+            Runnable onSuccess,
+            Consumer<Throwable> onError
+    ) {
+        BackgroundTasks.runIoIfAlive(
+                TaskHost.of(this),
+                tag,
+                work,
+                onSuccess,
+                onError
+        );
+    }
+
+    public void runSerialTask(
+            String tag,
+            BackgroundTasks.ThrowingRunnable work,
+            Runnable onSuccess,
+            Consumer<Throwable> onError
+    ) {
+        BackgroundTasks.runSerialIfAlive(
+                TaskHost.of(this),
+                tag,
+                work,
+                onSuccess,
+                onError
+        );
+    }
+
+    public <T> void callIoTask(
+            String tag,
+            BackgroundTasks.ThrowingSupplier<T> work,
+            Consumer<T> onSuccess,
+            Consumer<Throwable> onError
+    ) {
+        BackgroundTasks.callIoIfAlive(
+                TaskHost.of(this),
+                tag,
+                work,
+                onSuccess,
+                onError
+        );
+    }
 
     @Override
     protected void attachBaseContext(Context newBase) {
@@ -74,7 +148,8 @@ public abstract class BaseAppCompatActivity extends AppCompatActivity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             return Environment.isExternalStorageManager();
         }
-        return ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) == 0 && ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) == 0;
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) == 0
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) == 0;
     }
 
     public void showLoadingDialog() {
@@ -92,7 +167,14 @@ public abstract class BaseAppCompatActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onPostCreate(@Nullable Bundle savedInstanceState) {
+        super.onPostCreate(savedInstanceState);
+        applyDefaultSystemBarInsetsIfNeeded();
+    }
+
+    @Override
     public void onDestroy() {
+        cancelTasks();
         if (lottieDialog != null && lottieDialog.isShowing()) {
             lottieDialog.cancelAnimation();
         }
@@ -120,10 +202,33 @@ public abstract class BaseAppCompatActivity extends AppCompatActivity {
     }
 
     protected void enableEdgeToEdgeNoContrast() {
+        laysOutEdgeToEdge = true;
+        clearDefaultSystemBarInsetsListener();
         SystemBarStyle systemBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT);
         EdgeToEdge.enable(this, systemBarStyle);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             getWindow().setNavigationBarContrastEnforced(false);
+        }
+    }
+
+    private void applyDefaultSystemBarInsetsIfNeeded() {
+        if (laysOutEdgeToEdge || Build.VERSION.SDK_INT < 35) {
+            return;
+        }
+        View content = findViewById(android.R.id.content);
+        if (content != null) {
+            SystemBarInsets.keepContentClear(this);
+        }
+    }
+
+    private void clearDefaultSystemBarInsetsListener() {
+        if (Build.VERSION.SDK_INT < 35) {
+            return;
+        }
+        View content = findViewById(android.R.id.content);
+        if (content != null) {
+            content.setOnApplyWindowInsetsListener(null);
+            content.setPadding(0, 0, 0, 0);
         }
     }
 }
