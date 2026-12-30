@@ -33,9 +33,9 @@ import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import dev.pranav.filepicker.FilePickerCallback;
-import dev.pranav.filepicker.FilePickerDialogFragment;
-import dev.pranav.filepicker.FilePickerOptions;
+import dev.sketchlibx.filepicker.FilePickerCallback;
+import dev.sketchlibx.filepicker.FilePickerDialogFragment;
+import dev.sketchlibx.filepicker.FilePickerOptions;
 import pro.sketchware.activities.editor.code.SrcCodeEditor;
 import pro.sketchware.util.Helper;
 import pro.sketchware.R;

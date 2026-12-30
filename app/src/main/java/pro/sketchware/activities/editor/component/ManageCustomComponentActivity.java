@@ -39,9 +39,9 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import pro.sketchware.core.project.SketchwarePaths;
-import dev.pranav.filepicker.FilePickerCallback;
-import dev.pranav.filepicker.FilePickerDialogFragment;
-import dev.pranav.filepicker.FilePickerOptions;
+import dev.sketchlibx.filepicker.FilePickerCallback;
+import dev.sketchlibx.filepicker.FilePickerDialogFragment;
+import dev.sketchlibx.filepicker.FilePickerOptions;
 import pro.sketchware.util.Helper;
 import pro.sketchware.core.project.ComponentsHandler;
 import pro.sketchware.core.project.OldResourceIdMapper;
